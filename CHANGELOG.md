@@ -830,3 +830,6 @@
 
 ## 2025-11-30 16:06:18 IST
 - Aligned the admin user table toolbar width with the table by removing duplicated horizontal padding from the toolbar and shared data table header/toolbar wrappers.
+
+## 2026-10-20 15:55:00 IST
+- Published https://projectx.dodon.in through an in-repo Cloudflare tunnel: `docker-compose.yml` now adds an nginx `gateway` (`nginx/default.conf.template`, `/api/` to the server and everything else plus Vite's HMR websocket to the client, on `GATEWAY_PORT`) and a cloudflared `tunnel` that publishes it with `CLOUDFLARE_TUNNEL_TOKEN` from `.env`. Vite's HMR websocket now follows the page's own scheme and port unless overridden, so it works through the tunnel.

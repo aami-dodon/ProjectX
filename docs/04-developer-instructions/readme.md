@@ -46,7 +46,7 @@
 | `client/tests` | Vitest setup (`tests/setup.js`) plus component and hook specs. |
 | `server/tests` | Jest + Supertest suites that exercise routers end-to-end. |
 | `scripts/` | Automation helpers for docs generation and operational chores. Demo data seeding now lives in `server/src/modules/demo/demo.seed.js` and is driven by the `DEMO_FLAG` env toggle during server startup. |
-| `docker-compose.yml` | Local orchestration entry point for running client and server containers against external PostgreSQL and MinIO services. |
+| `docker-compose.yml` | Local orchestration entry point for running client and server containers (plus the nginx gateway and Cloudflare tunnel) against external PostgreSQL and MinIO services. |
 
 Keep the monorepo JavaScript-only per the root `agents.md` brief. Shared frontend logic belongs in `client/src/shared`, and server-wide helpers belong under `server/src/utils`.
 
@@ -61,7 +61,8 @@ Keep the monorepo JavaScript-only per the root `agents.md` brief. Shared fronten
   - SMTP credentials (`EMAIL_*`) for notification testing.
   - CORS domains (`CORS_ALLOWED_ORIGINS`, `CLIENT_ALLOWED_HOSTS`) so the browser can reach the API.
   - Logging and diagnostics toggles such as `LOG_LEVEL` and `VITE_LOG_LEVEL`.
-  - Dev-server niceties including `CLIENT_USE_SECURE_HMR` or `CLIENT_HMR_PROTOCOL` when tunnelling Vite over HTTPS.
+  - Dev-server niceties: HMR follows the page's scheme and port by default; `CLIENT_USE_SECURE_HMR`, `CLIENT_HMR_PROTOCOL`, or `CLIENT_HMR_CLIENT_PORT` override it.
+  - `GATEWAY_PORT` and `CLOUDFLARE_TUNNEL_TOKEN` for the compose gateway and tunnel.
 - `server/src/config/env.js` validates all variables with Zod and exits early when required values are missing. Keep `.env.example` in sync with any new flags and provide sensible defaults.
 - The client Vite config (`client/vite.config.js`) loads the same `.env` file, normalises dev server options, and enforces the `VITE_` prefix for browser-exposed settings.
 - Never commit actual secrets—update `.env.example` if new configuration knobs are introduced.
@@ -97,6 +98,8 @@ When you want to match the containerised runtime:
 docker compose up --build
 ```
 The compose file builds both services, injects values from `.env`, and exposes the configured ports. PostgreSQL and MinIO remain external services; supply reachable endpoints in `.env` before starting.
+
+Compose also runs an nginx `gateway` (`nginx/default.conf.template`, on `GATEWAY_PORT`, default 6011) that serves the client at `/` and the API at `/api/`, and a cloudflared `tunnel` that publishes the gateway at `https://projectx.dodon.in` using `CLOUDFLARE_TUNNEL_TOKEN` from `.env`. With the token empty the tunnel exits and the rest of the stack runs.
 
 ---
 

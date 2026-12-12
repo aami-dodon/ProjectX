@@ -55,6 +55,15 @@ AI governance is essential yet complex. Project X makes it operational by keepin
 
 3. Before committing, run linting, formatting, and tests in both workspaces to keep quality gates passing. This keeps both sides consistent as the project evolves.
 
+## Public access (gateway + Cloudflare tunnel)
+
+`docker compose up -d` also starts:
+
+- **`gateway`** (nginx, [`nginx/default.conf.template`](nginx/default.conf.template)): one entry point, with `/api/` going to the server and everything else to the client. On the LAN it is `http://<host>:6011` (`GATEWAY_PORT`).
+- **`tunnel`** (cloudflared): publishes the gateway at `https://projectx.dodon.in`, using the tunnel token in `.env` as `CLOUDFLARE_TUNNEL_TOKEN`. If the token is empty, the tunnel exits and the rest of the stack keeps running.
+
+The tunnel is `projectx` (created with `cloudflared tunnel create projectx`, DNS routed with `cloudflared tunnel route dns projectx projectx.dodon.in`). To set up a new machine, get its token with `cloudflared tunnel token projectx` and put it in `.env`. Run only one machine per tunnel, because two machines on the same tunnel would split its traffic.
+
 ## Demo Access
 
 You can try the live demo of **Project X** here:

@@ -48,11 +48,14 @@ export default defineConfig(({ mode }) => {
   const normalizedProtocol = typeof process.env.CLIENT_HMR_PROTOCOL === 'string'
     ? process.env.CLIENT_HMR_PROTOCOL.trim().toLowerCase()
     : undefined
+  // Unset, the browser's HMR websocket follows the page's own scheme and
+  // port, so it works directly, through the gateway, and through the tunnel
   const hmrProtocol = ['ws', 'wss'].includes(normalizedProtocol)
     ? normalizedProtocol
     : preferSecureHmr
       ? 'wss'
-      : 'ws'
+      : undefined
+  const hmrClientPort = parseInt(process.env.CLIENT_HMR_CLIENT_PORT) || undefined
 
   return {
     plugins: [
@@ -74,7 +77,7 @@ export default defineConfig(({ mode }) => {
       host: true,
       allowedHosts,
       hmr: {
-        clientPort: port,
+        clientPort: hmrClientPort,
         protocol: hmrProtocol,
       },
     },

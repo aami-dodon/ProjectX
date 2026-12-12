@@ -1,3 +1,19 @@
+# Project X stack
+#
+#   server    Express API (production mode, non-root); reachable only
+#             through the gateway
+#   client    static Vite build served by nginx (non-root, port 8080);
+#             reachable only through the gateway
+#   gateway   nginx (nginx/default.conf.template) on
+#             http://127.0.0.1:${GATEWAY_PORT:-6011}; /api/ goes to the
+#             server and everything else to the client
+#   tunnel    the Cloudflare tunnel publishing the gateway at
+#             https://projectx.dodon.in
+#
+# Everything reads the .env at the repo root (copy .env.example).
+# Never run the Vite dev server (`npm run dev`) in this stack: it serves
+# /@fs/ and /@id/ to anyone who can reach it. Use it on your own machine only.
+
 services:
   server:
     build:
@@ -6,24 +22,61 @@ services:
     restart: unless-stopped
     env_file:
       - ./.env
+    environment:
+      # these win over the same names in .env
+      NODE_ENV: production
+      # the tunnel token is for the tunnel service only
+      CLOUDFLARE_TUNNEL_TOKEN: ""
     volumes:
-      - ./server/logs:/app/logs
-    ports:
-      - "${SERVER_PORT}:${SERVER_PORT}"
-    depends_on: []
+      - server-logs:/app/logs
+    # no published port: only the gateway reaches the server
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   client:
     build:
       context: ./client
       dockerfile: Dockerfile
+      args:
+        VITE_API_URL: "${VITE_API_URL}"
+        VITE_LOG_LEVEL: "${VITE_LOG_LEVEL:-info}"
     restart: unless-stopped
-    env_file:
-      - ./.env
-    environment:
-      - VITE_API_URL=${VITE_API_URL}
-    volumes:
-      - ./client/logs:/app/logs
-    ports:
-      - "${CLIENT_PORT}:${CLIENT_PORT}"
+    # no env_file and no published port: static files need neither
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  gateway:
+    image: nginx:1.27.5-alpine
+    restart: unless-stopped
     depends_on:
       - server
+      - client
+    environment:
+      SERVER_PORT: ${SERVER_PORT}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-6011}:80"
+    volumes:
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+
+  # Cloudflare Tunnel to the gateway, so the app is reachable at
+  # https://projectx.dodon.in. CLOUDFLARE_TUNNEL_TOKEN identifies this
+  # machine's tunnel (one machine per tunnel: two would split its traffic).
+  # With an empty token it exits and the rest of the stack runs.
+  tunnel:
+    image: cloudflare/cloudflared:2026.9.1
+    restart: unless-stopped
+    depends_on:
+      - gateway
+    command: ["tunnel", "--no-autoupdate", "run", "--url", "http://gateway:80"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
+volumes:
+  server-logs:
